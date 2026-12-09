@@ -249,7 +249,7 @@ const state = Object.assign(
 state.zones = (Array.isArray(state.zones) ? state.zones : []).filter(z => z && isValidTz(z.tz)).slice(0, MAX_ZONES);
 if (!state.zones.length) state.zones = defaultZones();
 
-const view = { y: 0, m: 0, d: 0, idx: 0, editing: false };
+const view = { y: 0, m: 0, d: 0, idx: 0, editIdx: -1 };
 const homeTz = () => state.zones[0].tz;
 const dayStart = () => zonedToUtc(homeTz(), view.y, view.m, view.d);
 const cursorMs = () => dayStart() + view.idx * STEP;
@@ -368,8 +368,9 @@ function dstNote(tz) {
 /* ---------------- DOM ---------------- */
 
 const $ = (s, r = document) => r.querySelector(s);
-const rowsEl = $('#rows'), overlapEl = $('#overlap');
+const rowsEl = $('#rows');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const list = a => a.length <= 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 
 let grid = [];
 
@@ -379,76 +380,74 @@ function render() {
   renderRows();
   renderSuggestions();
   renderCursor();
-  $('#addBtn').disabled = state.zones.length >= MAX_ZONES;
-  $('#addBtn span').textContent = state.zones.length >= MAX_ZONES ? `Up to ${MAX_ZONES} places` : 'Add a place';
+  const full = state.zones.length >= MAX_ZONES;
+  $('#addBtn').disabled = full;
+  $('#addBtn').textContent = full ? `Up to ${MAX_ZONES} places` : '+ Add place';
 }
 
 function renderDate() {
   const p = parts(homeTz(), dayStart() + 12 * HOUR);
   const today = parts(homeTz(), Date.now());
   const diff = dayNum(p) - dayNum(today);
-  const rel = diff === 0 ? ' · <span class="today-tag">Today</span>'
-    : diff === 1 ? ' · Tomorrow' : diff === -1 ? ' · Yesterday' : '';
-  $('#dateText').innerHTML = `${p.weekday} ${p.day} ${MONTHS[p.month - 1]} ${p.year !== today.year ? p.year : ''}${rel}`;
+  const rel = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : '';
+  $('#dateText').innerHTML = `${p.weekday} ${p.day} ${MONTHS[p.month - 1]}${p.year !== today.year ? ' ' + p.year : ''}${rel ? ` <span class="rel">· ${rel}</span>` : ''}`;
   $('#dateInput').value = `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
-function bandHTML(rows, { labels = true, every = 3 } = {}) {
+function bandHTML(rows, every) {
   let html = '';
-  // contiguous runs of the same comfort class
   let runStart = 0;
   for (let s = 1; s <= SLOTS; s++) {
     if (s === SLOTS || rows[s].cls !== rows[runStart].cls) {
-      html += `<i class="seg ${rows[runStart].cls}" style="left:${runStart / SLOTS * 100}%;width:${(s - runStart) / SLOTS * 100}%"></i>`;
+      html += `<i class="sg ${rows[runStart].cls}" style="left:${runStart / SLOTS * 100}%;width:${(s - runStart) / SLOTS * 100}%"></i>`;
       runStart = s;
     }
   }
-  if (labels) {
-    for (let s = 0; s < SLOTS; s++) {
-      const r = rows[s];
-      if (r.mi !== 0) continue;
-      const isMid = r.h === 0 && s > 0;
-      if (!isMid && r.h % every !== 0) continue;
-      const left = s / SLOTS * 100;
-      if (left > 97) continue;
-      html += `<span class="hl ${r.cls}${isMid ? ' midnight' : ''}" style="left:${left}%">${isMid ? r.weekday : hourLabel(r.h)}</span>`;
-    }
+  for (let s = 0; s < SLOTS; s++) {
+    const r = rows[s];
+    if (r.mi !== 0) continue;
+    const isMid = r.h === 0 && s > 0;
+    if (!isMid && (r.h % every !== 0 || s === 0)) continue;
+    const left = s / SLOTS * 100;
+    if (left > 96) continue;
+    html += `<span class="hl ${r.cls}${isMid ? ' midnight' : ''}" style="left:${left}%">${isMid ? r.weekday : hourLabel(r.h)}</span>`;
   }
   const now = Date.now(), start = dayStart();
   if (now >= start && now < start + DAY) html += `<span class="now-dot" style="left:${(now - start) / DAY * 100}%" title="Now"></span>`;
-  html += `<span class="cur"></span>`;
-  return html;
+  return html + '<span class="cur"></span>';
 }
 
 function renderRows() {
   const width = rowsEl.clientWidth || 340;
-  const every = width >= 640 ? 1 : width >= 430 ? 2 : 3;
-  rowsEl.innerHTML = state.zones.map((z, i) => `
-    <div class="zone${i === 0 ? ' is-home' : ''}" data-i="${i}">
-      <div class="zone-head">
-        <button class="remove" type="button" data-act="remove" data-i="${i}" aria-label="Remove ${esc(z.label)}">−</button>
-        <div class="zone-id">
-          <div class="zone-name"><span>${esc(z.label)}</span>${i === 0 ? '<span class="home-tag">Home</span>' : ''}</div>
-          <input class="rename" data-i="${i}" value="${esc(z.label)}" aria-label="Name for ${esc(z.label)}" maxlength="40">
-          <div class="meta"></div>
+  const every = width >= 620 ? 2 : 3;
+  rowsEl.innerHTML = state.zones.map((z, i) => {
+    const note = dstNote(z.tz);
+    const editor = view.editIdx === i ? `
+      <div class="editor">
+        <input class="rename" data-i="${i}" value="${esc(z.label)}" aria-label="Name" maxlength="40" enterkeyhint="done">
+        ${i > 0 ? `<button type="button" data-act="home" data-i="${i}">Make home</button>` : ''}
+        ${state.zones.length > 1 ? `<button type="button" class="danger" data-act="remove" data-i="${i}">Remove</button>` : ''}
+        <button type="button" class="done" data-act="done">Done</button>
+      </div>` : '';
+    return `
+    <div class="zone" data-i="${i}">
+      <div class="zone-slide">
+        <div class="zone-head">
+          <div class="zone-id">
+            <div class="name-line">
+              <button class="name-btn" type="button" data-act="edit" data-i="${i}">${esc(z.label)}</button>
+              ${state.zones.length > 1 ? `<button class="x" type="button" data-act="remove" data-i="${i}" aria-label="Remove ${esc(z.label)}">×</button>` : ''}
+            </div>
+            <div class="meta"></div>
+          </div>
+          <div class="zone-time"><div class="t"></div><div class="d"></div></div>
         </div>
-        <button class="make-home" type="button" data-act="home" data-i="${i}">Make home</button>
-        <div class="zone-time"><div class="t"></div><div class="d"></div></div>
+        ${editor}
+        <div class="band" data-band>${bandHTML(grid[i], every)}</div>
+        ${note ? `<div class="dst-note">${note}</div>` : ''}
       </div>
-      <div class="band" data-band>${bandHTML(grid[i], { every })}</div>
-      ${(() => { const n = dstNote(z.tz); return n ? `<div class="dst-note">${n}</div>` : ''; })()}
-    </div>`).join('');
-
-  // Overlap: the worst comfort class across everyone, per slot.
-  const worst = [];
-  for (let s = 0; s < SLOTS; s++) {
-    let w = grid[0][s];
-    for (const rows of grid) if (RANK[rows[s].cls] > RANK[w.cls]) w = rows[s];
-    worst.push({ ...grid[0][s], cls: w.cls });
-  }
-  overlapEl.innerHTML = state.zones.length > 1 ? `
-    <div class="overlap-head"><strong>Everyone</strong><span id="overlapText"></span></div>
-    <div class="band" data-band>${bandHTML(worst, { labels: false })}</div>` : '';
+    </div>`;
+  }).join('');
 }
 
 function renderCursor() {
@@ -457,51 +456,35 @@ function renderCursor() {
   const homeOff = offsetMin(home, t);
   const homeDay = dayNum(parts(home, t));
   const left = view.idx / SLOTS * 100;
-  const spanW = (state.duration / 15) / SLOTS * 100;
+  const spanW = (state.duration / 15) / SLOTS;
 
-  // Cursor line plus a faint span showing the call's length.
   document.querySelectorAll('.band').forEach(b => {
     const c = b.querySelector('.cur');
-    if (!c) return;
     c.style.left = left + '%';
-    c.classList.add('span');
-    c.style.setProperty('--w', (b.clientWidth * spanW / 100) + 'px');
+    c.style.setProperty('--w', (b.clientWidth * spanW) + 'px');
   });
 
-  const nightNames = [], okNames = [];
   state.zones.forEach((z, i) => {
     const el = rowsEl.children[i];
     if (!el) return;
     const p = parts(z.tz, t);
     const off = offsetMin(z.tz, t);
     const c = fmtClock(p.hour, p.minute);
-    const cls = classAt(p.hour + p.minute / 60);
-    el.classList.remove('st-ideal', 'st-ok', 'st-night');
-    el.classList.add('st-' + cls);
-    if (cls === 'night') nightNames.push(z.label); else if (cls === 'ok') okNames.push(z.label);
     $('.t', el).innerHTML = `${c.main}${c.suffix ? `<small>${c.suffix}</small>` : ''}`;
     const dd = dayNum(p) - homeDay;
-    const d = $('.d', el);
-    d.textContent = fmtDate(p) + (dd === 1 ? ' · next day' : dd === -1 ? ' · prev day' : '');
-    d.classList.toggle('shift', dd !== 0);
-    const abbr = tzAbbr(z.tz, t);
-    const bits = [abbr, fmtOffset(off)].filter(Boolean);
+    $('.d', el).textContent = dd ? `${p.weekday} ${p.day} ${MONTHS[p.month - 1]}` : '';
+    const bits = [];
+    if (i === 0) bits.push('Home');
+    bits.push(tzAbbr(z.tz, t) || fmtOffset(off));
     if (i > 0) bits.push(fmtDiff(off - homeOff));
     $('.meta', el).textContent = bits.join(' · ');
   });
 
-  const ot = $('#overlapText');
-  if (ot) {
-    ot.textContent = nightNames.length ? `Outside calling hours for ${list(nightNames)}`
-      : okNames.length ? `Outside working hours for ${list(okNames)}`
-      : 'Working hours for everyone';
-  }
-
   document.querySelectorAll('.sug').forEach(b => b.classList.toggle('active', +b.dataset.s === view.idx));
-  if (typeof updateCalendarLink === 'function') updateCalendarLink();
+  const nowIdx = Math.round((Date.now() - dayStart()) / STEP);
+  $('#nowBtn').hidden = nowIdx === view.idx;
+  updateCalendarLink();
 }
-
-const list = a => a.length <= 2 ? a.join(' & ') : a.slice(0, -1).join(', ') + ' & ' + a.at(-1);
 
 function renderSuggestions() {
   const ol = $('#suggestions');
@@ -512,45 +495,50 @@ function renderSuggestions() {
     return;
   }
   const { windows, fallback } = bestTimes(grid);
-  $('#suggestSub').textContent = `${durLabel} call · ${fmtDate(parts(homeTz(), dayStart() + 12 * HOUR))} at home`;
+  $('#suggestSub').textContent = `${durLabel} call`;
 
-  const card = (c, w, idx) => {
+  const card = (c, w) => {
     const home = grid[0][c.s];
-    const allIdeal = c.max === 0;
-    const badge = !c.ok ? '<span class="badge bad">Least painful</span>'
-      : allIdeal ? '<span class="badge ideal">Working hours for all</span>'
-      : idx === 0 ? '<span class="badge">Best compromise</span>' : '<span class="badge">Workable</span>';
-    let windowText = '';
-    if (w) {
-      const a = grid[0][w.wrapFrom ?? w.from];
-      const endS = w.endSlot;
-      const endT = dayStart() + endS * STEP;
-      const e = parts(homeTz(), endT);
-      windowText = w.to > w.from || w.wrapFrom != null
-        ? `<div class="sug-window">Window ${clockText(a.h, a.mi)} – ${clockText(e.hour, e.minute)} your time</div>`
-        : '';
-    }
-    const zones = state.zones.map((z, i) => {
-      const r = grid[i][c.s];
-      const p = c.pains[i];
-      const tag = p === 0 ? '' : p >= 100 ? ' · night' : (r.frac < state.ideal[0] ? ' · early' : ' · late');
-      const dd = r.dayNum - home.dayNum;
-      const dayTag = dd === 1 ? ' (+1)' : dd === -1 ? ' (−1)' : '';
-      return `<div><span class="who">${esc(z.label)}</span><span class="${p ? 'pain' : ''}">${clockText(r.h, r.mi)}${dayTag}${tag}</span></div>`;
-    }).join('');
     const hc = fmtClock(home.h, home.mi);
+    const others = state.zones.slice(1).map((z, k) => {
+      const r = grid[k + 1][c.s];
+      const dd = r.dayNum - home.dayNum;
+      const day = dd ? ` ${r.weekday}` : '';
+      return `<span><span class="who">${esc(z.label)}</span>${clockText(r.h, r.mi)}${day}</span> `;
+    }).join('');
+
+    // In words: who pays for this slot.
+    const early = [], late = [], night = [];
+    state.zones.forEach((z, i) => {
+      const p = c.pains[i];
+      if (!p) return;
+      const who = i === 0 ? 'you' : z.label;
+      if (p >= 100) night.push(who);
+      else (grid[i][c.s].frac < state.ideal[0] ? early : late).push(who);
+    });
+    const bits = [];
+    if (night.length) bits.push(`outside calling hours for ${list(night)}`);
+    if (early.length) bits.push(`early for ${list(early)}`);
+    if (late.length) bits.push(`late for ${list(late)}`);
+    let note = bits.length ? bits.join(', ') : 'working hours for everyone';
+    note = note[0].toUpperCase() + note.slice(1);
+    if (w && (w.to > w.from || w.wrapFrom != null)) {
+      const a = grid[0][w.wrapFrom ?? w.from];
+      const e = parts(homeTz(), dayStart() + w.endSlot * STEP);
+      note += ` · window ${clockText(a.h, a.mi)}–${clockText(e.hour, e.minute)}`;
+    }
     return `<li><button class="sug" type="button" data-s="${c.s}">
-      <div class="sug-top"><span class="sug-time">${hc.main}${hc.suffix ? ' ' + hc.suffix : ''}<small>${esc(state.zones[0].label)}</small></span>${badge}</div>
-      ${windowText}
-      <div class="sug-zones">${zones}</div>
+      <span class="sug-time">${hc.main}${hc.suffix ? `<small>${hc.suffix}</small>` : ''}</span>
+      <span class="sug-others">${others}</span>
+      <span class="sug-note">${note}</span>
     </button></li>`;
   };
 
   if (windows.length) {
-    ol.innerHTML = windows.map((w, i) => card(w.best, w, i)).join('');
+    ol.innerHTML = windows.map(w => card(w.best, w)).join('');
   } else {
     const [os, oe] = state.ok;
-    ol.innerHTML = `<li class="empty">No ${durLabel} slot keeps everyone between ${clockText(os, 0)} and ${clockText(oe % 24, 0)}. The least painful option:</li>` + card(fallback, null, 0);
+    ol.innerHTML = `<li class="empty">No ${durLabel} slot keeps everyone between ${clockText(os, 0)} and ${clockText(oe % 24, 0)}. Least painful:</li>` + card(fallback, null);
   }
 }
 
@@ -558,8 +546,7 @@ function renderSuggestions() {
 
 function setIdx(i, { wrap = false } = {}) {
   if (wrap && (i < 0 || i >= SLOTS)) {
-    const t = cursorMs() + (i - view.idx) * STEP;
-    focusInstant(t);
+    focusInstant(cursorMs() + (i - view.idx) * STEP);
     render();
     return;
   }
@@ -569,43 +556,113 @@ function setIdx(i, { wrap = false } = {}) {
   renderCursor();
 }
 
-// Drag / tap on any band. Horizontal drags scrub; vertical swipes scroll the page.
+function dismissHint() {
+  if ($('#hint').hidden) return;
+  $('#hint').hidden = true;
+  try { localStorage.setItem(STORE + ':hinted', '1'); } catch { /* ignore */ }
+}
+try { $('#hint').hidden = !!localStorage.getItem(STORE + ':hinted'); } catch { $('#hint').hidden = false; }
+
+// Scrub: drag or tap on any band. Horizontal drags scrub; vertical swipes scroll the page.
 (() => {
-  let active = null;
+  let a = null;
   const idxFromX = (band, x) => {
     const r = band.getBoundingClientRect();
     return Math.floor(((x - r.left) / r.width) * SLOTS);
   };
   document.addEventListener('pointerdown', e => {
     const band = e.target.closest('[data-band]');
-    if (!band || view.editing) return;
-    active = { band, x: e.clientX, y: e.clientY, id: e.pointerId, scrubbing: e.pointerType === 'mouse' };
-    if (active.scrubbing) { band.setPointerCapture(e.pointerId); setIdx(idxFromX(band, e.clientX)); e.preventDefault(); }
+    if (!band) return;
+    a = { band, x: e.clientX, y: e.clientY, id: e.pointerId, on: e.pointerType === 'mouse' };
+    if (a.on) { band.setPointerCapture(e.pointerId); setIdx(idxFromX(band, e.clientX)); dismissHint(); e.preventDefault(); }
   });
   document.addEventListener('pointermove', e => {
-    if (!active || e.pointerId !== active.id) return;
-    if (!active.scrubbing) {
-      const dx = Math.abs(e.clientX - active.x), dy = Math.abs(e.clientY - active.y);
-      if (dx > 4 && dx > dy) { active.scrubbing = true; try { active.band.setPointerCapture(e.pointerId); } catch { /* */ } }
-      else if (dy > 8) { active = null; return; }
+    if (!a || e.pointerId !== a.id) return;
+    if (!a.on) {
+      const dx = Math.abs(e.clientX - a.x), dy = Math.abs(e.clientY - a.y);
+      if (dx > 4 && dx > dy) { a.on = true; dismissHint(); try { a.band.setPointerCapture(e.pointerId); } catch { /* */ } }
+      else if (dy > 8) { a = null; return; }
     }
-    if (active.scrubbing) setIdx(idxFromX(active.band, e.clientX));
+    if (a.on) setIdx(idxFromX(a.band, e.clientX));
   });
   const end = e => {
-    if (!active || e.pointerId !== active.id) return;
-    if (!active.scrubbing && e.type === 'pointerup') setIdx(idxFromX(active.band, e.clientX)); // a tap
-    active = null;
+    if (!a || e.pointerId !== a.id) return;
+    if (!a.on && e.type === 'pointerup') setIdx(idxFromX(a.band, e.clientX));
+    a = null;
   };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
 })();
 
+// Swipe a row's header left to remove it (touch).
+let swallowClick = false;
+(() => {
+  let s = null;
+  rowsEl.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || state.zones.length < 2) return;
+    const head = e.target.closest('.zone-head');
+    if (!head || e.target.closest('input')) return;
+    const zone = head.closest('.zone');
+    s = { zone, slide: zone.firstElementChild, x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0, on: false };
+  });
+  rowsEl.addEventListener('pointermove', e => {
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x, dy = e.clientY - s.y;
+    if (!s.on) {
+      if (dx < -8 && Math.abs(dx) > Math.abs(dy)) {
+        s.on = true;
+        s.zone.classList.add('swiping');
+        try { s.zone.setPointerCapture(e.pointerId); } catch { /* */ }
+      } else if (Math.abs(dy) > 8 || dx > 8) { s = null; return; }
+    }
+    if (s.on) {
+      s.dx = Math.min(0, dx);
+      s.slide.style.transform = `translateX(${s.dx}px)`;
+    }
+  });
+  const end = e => {
+    if (!s || e.pointerId !== s.id) return;
+    const { zone, slide, on, dx } = s;
+    s = null;
+    if (!on) return;
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 300);
+    slide.classList.add('snap');
+    if (dx < -zone.clientWidth * 0.3 && e.type === 'pointerup') {
+      slide.style.transform = 'translateX(-100%)';
+      setTimeout(() => removeZone(+zone.dataset.i), 200);
+    } else {
+      slide.style.transform = '';
+      setTimeout(() => { zone.classList.remove('swiping'); slide.classList.remove('snap'); }, 230);
+    }
+  };
+  rowsEl.addEventListener('pointerup', end);
+  rowsEl.addEventListener('pointercancel', end);
+})();
+
+function removeZone(i) {
+  if (state.zones.length < 2) return;
+  const t = cursorMs();
+  const [z] = state.zones.splice(i, 1);
+  view.editIdx = -1;
+  saveState();
+  if (i === 0) focusInstant(t);
+  render();
+  toast(`Removed ${z.label}`, 'Undo', () => {
+    const t2 = cursorMs();
+    state.zones.splice(Math.min(i, state.zones.length), 0, z);
+    saveState();
+    if (i === 0) focusInstant(t2);
+    render();
+  });
+}
+
 document.addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]')) return;
   if (e.target.matches('input, select, textarea')) return;
   const step = e.shiftKey ? 4 : 1;
-  if (e.key === 'ArrowRight') { setIdx(view.idx + step, { wrap: true }); e.preventDefault(); }
-  else if (e.key === 'ArrowLeft') { setIdx(view.idx - step, { wrap: true }); e.preventDefault(); }
+  if (e.key === 'ArrowRight') { setIdx(view.idx + step, { wrap: true }); dismissHint(); e.preventDefault(); }
+  else if (e.key === 'ArrowLeft') { setIdx(view.idx - step, { wrap: true }); dismissHint(); e.preventDefault(); }
   else if (e.key === 'n' || e.key === 'N') goNow();
 });
 
@@ -625,41 +682,49 @@ $('#dateInput').addEventListener('change', e => {
 function goNow() { focusInstant(Math.round(Date.now() / STEP) * STEP); render(); }
 $('#nowBtn').onclick = goNow;
 
-$('#editBtn').onclick = () => {
-  view.editing = !view.editing;
-  document.body.classList.toggle('editing', view.editing);
-  $('#editBtn').setAttribute('aria-pressed', String(view.editing));
-  $('#editBtn').textContent = view.editing ? 'Done' : 'Edit';
-};
+function commitRename(input) {
+  const i = +input.dataset.i;
+  if (!state.zones[i]) return;
+  state.zones[i].label = input.value.trim() || labelFor(state.zones[i].tz);
+  saveState();
+}
 
 rowsEl.addEventListener('click', e => {
+  if (swallowClick) { e.preventDefault(); return; }
   const b = e.target.closest('button[data-act]');
   if (!b) return;
   const i = +b.dataset.i;
-  if (b.dataset.act === 'remove') {
-    if (state.zones.length === 1) { toast('Keep at least one place'); return; }
-    const t = cursorMs();
-    state.zones.splice(i, 1);
-    saveState();
-    if (i === 0) focusInstant(t);
-    render();
-  } else if (b.dataset.act === 'home') {
-    const t = cursorMs();
-    const [z] = state.zones.splice(i, 1);
-    state.zones.unshift(z);
-    saveState();
-    focusInstant(t);
+  const input = rowsEl.querySelector('.rename');
+  if (input) commitRename(input);
+  switch (b.dataset.act) {
+    case 'remove': removeZone(i); break;
+    case 'edit':
+      view.editIdx = view.editIdx === i ? -1 : i;
+      render();
+      if (view.editIdx === i) { const r = rowsEl.querySelector('.rename'); r.focus(); r.select(); }
+      break;
+    case 'done': view.editIdx = -1; render(); break;
+    case 'home': {
+      const t = cursorMs();
+      const [z] = state.zones.splice(i, 1);
+      state.zones.unshift(z);
+      view.editIdx = -1;
+      saveState();
+      focusInstant(t);
+      render();
+      break;
+    }
+  }
+});
+rowsEl.addEventListener('keydown', e => {
+  if (!e.target.matches('.rename')) return;
+  if (e.key === 'Enter' || e.key === 'Escape') {
+    if (e.key === 'Enter') commitRename(e.target);
+    view.editIdx = -1;
     render();
   }
 });
-rowsEl.addEventListener('change', e => {
-  if (!e.target.matches('.rename')) return;
-  const i = +e.target.dataset.i;
-  const v = e.target.value.trim();
-  state.zones[i].label = v || labelFor(state.zones[i].tz);
-  saveState();
-  render();
-});
+rowsEl.addEventListener('change', e => { if (e.target.matches('.rename')) commitRename(e.target); });
 
 $('#suggestions').addEventListener('click', e => {
   const b = e.target.closest('.sug');
@@ -862,13 +927,23 @@ $('#icsBtn').onclick = async () => {
 };
 
 let toastT;
-function toast(msg) {
-  const el = $('#toast');
-  el.textContent = msg;
+let toastFn = null;
+function toast(msg, actionLabel, onAction) {
+  const el = $('#toast'), btn = $('#toastAction');
+  $('#toastMsg').textContent = msg;
+  toastFn = onAction || null;
+  btn.hidden = !onAction;
+  btn.textContent = actionLabel || '';
   el.classList.add('show');
   clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('show'), 1800);
+  toastT = setTimeout(() => { el.classList.remove('show'); toastFn = null; }, onAction ? 5000 : 1800);
 }
+$('#toastAction').onclick = () => {
+  const fn = toastFn;
+  toastFn = null;
+  $('#toast').classList.remove('show');
+  if (fn) fn();
+};
 
 /* ---------------- boot ---------------- */
 

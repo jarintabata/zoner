@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Zoner</title>
-  <meta name="claude:search" content="A minimal time-zone planner for scheduling calls across countries. Add up to six places, drag along colour-coded 24-hour bars to see everyone's local time at once, and get suggested call windows that avoid early mornings and late nights. Like a world clock or meeting planner, with daylight-saving handled per date.">
+  <meta name="claude:search" content="A minimal time-zone planner for scheduling calls across countries. Add up to six places, drag along sky-coloured 24-hour bars to see everyone's local time at once, and get suggested call windows that avoid early mornings and late nights. Like a world clock or meeting planner, with daylight-saving handled per date.">
   <link rel="artifact-thumbnail" href="icons/icon-512.png">
   <meta name="description" content="Line up time zones and find a call time that works for everyone.">
-  <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f8f7f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Zoner">
@@ -21,44 +21,37 @@
 <body>
   <main class="app">
     <header class="top">
-      <h1 class="brand">Zoner</h1>
+      <nav class="datebar" aria-label="Date">
+        <button id="prevDay" class="icon-btn" type="button" aria-label="Previous day">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <label class="date-label">
+          <span id="dateText"></span>
+          <input id="dateInput" type="date" aria-label="Pick a date">
+        </label>
+        <button id="nextDay" class="icon-btn" type="button" aria-label="Next day">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
       <div class="top-actions">
-        <button id="nowBtn" class="chip" type="button">Now</button>
-        <button id="editBtn" class="chip" type="button" aria-pressed="false">Edit</button>
+        <button id="nowBtn" class="pill" type="button" hidden>Now</button>
         <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
         </button>
       </div>
     </header>
 
-    <nav class="datebar" aria-label="Date">
-      <button id="prevDay" class="icon-btn" type="button" aria-label="Previous day">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <label class="date-label">
-        <span id="dateText"></span>
-        <input id="dateInput" type="date" aria-label="Pick a date">
-      </label>
-      <button id="nextDay" class="icon-btn" type="button" aria-label="Next day">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </nav>
+    <p id="hint" class="hint" hidden>Drag along any bar to move through the day</p>
 
-    <section class="board" aria-label="Time zones">
-      <p class="hint">Drag across any bar to move through the day. <span class="kbd-hint">← → step 15 min, ⇧ for an hour.</span></p>
-      <div id="rows" class="rows"></div>
-      <div id="overlap" class="overlap"></div>
-      <button id="addBtn" class="add-btn" type="button">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <span>Add a place</span>
-      </button>
-    </section>
+    <section id="rows" class="rows" aria-label="Places"></section>
 
-    <section class="actions" aria-label="Share this time">
-      <button id="copyBtn" class="action" type="button">Copy times</button>
-      <a id="gcalBtn" class="action" href="#" target="_blank" rel="noopener">Google Calendar</a>
-      <button id="icsBtn" class="action" type="button">Apple / Outlook</button>
-    </section>
+    <button id="addBtn" class="add" type="button">+ Add place</button>
+
+    <div class="actions" aria-label="Share this time">
+      <button id="copyBtn" class="link" type="button">Copy times</button>
+      <a id="gcalBtn" class="link" href="#" target="_blank" rel="noopener">Google Calendar</a>
+      <button id="icsBtn" class="link" type="button">Apple / Outlook</button>
+    </div>
 
     <section class="suggest" aria-labelledby="suggestTitle">
       <div class="section-head">
@@ -67,18 +60,14 @@
       </div>
       <ol id="suggestions" class="suggestions"></ol>
     </section>
-
-    <footer class="foot">
-      Daylight saving is handled per date using your device’s time-zone database.
-    </footer>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastAction" type="button" hidden></button></div>
 
   <dialog id="addDialog" class="sheet">
-    <form method="dialog" class="sheet-inner" id="addForm">
+    <form method="dialog" class="sheet-inner">
       <div class="sheet-head">
-        <input id="searchInput" type="search" placeholder="City, country or zone (e.g. Bangkok, PST)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <input id="searchInput" type="search" placeholder="City, country or zone" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
         <button class="text-btn" value="cancel" type="submit">Cancel</button>
       </div>
       <ul id="results" class="results"></ul>
@@ -129,7 +118,7 @@
         </select>
       </div>
 
-      <p class="fine">Best times only suggest slots where everyone is inside “will take a call”, and prefer slots inside working hours. Outside both is shaded as night.</p>
+      <p class="fine">Best times only suggests slots where everyone is within “will take a call”, and prefers working hours. Daylight saving is worked out for the date you’re viewing.</p>
     </form>
   </dialog>
 
