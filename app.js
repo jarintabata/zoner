@@ -811,7 +811,7 @@ $('#copyBtn').onclick = async () => {
 };
 
 // Inside a sandboxed frame (e.g. hosted in Claude) downloads are blocked,
-// so "Add to calendar" becomes a prefilled Google Calendar link instead.
+// so the .ics button is hidden there; the Google Calendar link works everywhere.
 const FRAMED = (() => { try { return window.self !== window.top; } catch { return true; } })();
 const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const callTitle = () => {
@@ -819,8 +819,7 @@ const callTitle = () => {
   return others.length ? `Call · ${others.join(' / ')}` : 'Call';
 };
 function updateCalendarLink() {
-  const a = $('#icsBtn');
-  if (!FRAMED) { a.removeAttribute('target'); return; }
+  const a = $('#gcalBtn');
   const t = cursorMs();
   const q = new URLSearchParams({
     action: 'TEMPLATE',
@@ -831,9 +830,8 @@ function updateCalendarLink() {
   a.href = `https://calendar.google.com/calendar/render?${q}`;
 }
 
-$('#icsBtn').onclick = async e => {
-  if (FRAMED) return; // let the Google Calendar link open
-  e.preventDefault();
+if (FRAMED) $('#icsBtn').hidden = true;
+$('#icsBtn').onclick = async () => {
   const t = cursorMs();
   const escIcs = s => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
   const title = callTitle();
