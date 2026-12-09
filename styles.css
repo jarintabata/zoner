@@ -56,8 +56,17 @@ button { cursor: pointer; }
 }
 
 /* ---------- header ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.datebar { display: flex; align-items: center; gap: 0; margin-left: -8px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.brand { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -0.025em; }
+.brand::after {
+  content: "";
+  display: inline-block;
+  width: 6px; height: 6px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.datebar { display: flex; align-items: center; gap: 0; margin: 6px 0 10px -8px; }
 .date-label {
   position: relative;
   padding: 6px 8px;

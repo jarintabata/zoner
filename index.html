@@ -21,7 +21,16 @@
 <body>
   <main class="app">
     <header class="top">
-      <nav class="datebar" aria-label="Date">
+      <h1 class="brand">Zoner</h1>
+      <div class="top-actions">
+        <button id="nowBtn" class="pill" type="button" hidden>Now</button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="datebar" aria-label="Date">
         <button id="prevDay" class="icon-btn" type="button" aria-label="Previous day">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -33,13 +42,6 @@
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </nav>
-      <div class="top-actions">
-        <button id="nowBtn" class="pill" type="button" hidden>Now</button>
-        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
-        </button>
-      </div>
-    </header>
 
     <p id="hint" class="hint" hidden>Drag along any bar to move through the day</p>
 
