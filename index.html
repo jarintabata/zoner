@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Zoner</title>
+  <meta name="claude:search" content="A minimal time-zone planner for scheduling calls across countries. Add up to six places, drag along colour-coded 24-hour bars to see everyone's local time at once, and get suggested call windows that avoid early mornings and late nights. Like a world clock or meeting planner, with daylight-saving handled per date.">
+  <link rel="artifact-thumbnail" href="icons/icon-512.png">
+  <meta name="description" content="Line up time zones and find a call time that works for everyone.">
+  <meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121317" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Zoner">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1 class="brand">Zoner</h1>
+      <div class="top-actions">
+        <button id="nowBtn" class="chip" type="button">Now</button>
+        <button id="editBtn" class="chip" type="button" aria-pressed="false">Edit</button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="datebar" aria-label="Date">
+      <button id="prevDay" class="icon-btn" type="button" aria-label="Previous day">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <label class="date-label">
+        <span id="dateText"></span>
+        <input id="dateInput" type="date" aria-label="Pick a date">
+      </label>
+      <button id="nextDay" class="icon-btn" type="button" aria-label="Next day">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </nav>
+
+    <section class="board" aria-label="Time zones">
+      <p class="hint">Drag across any bar to move through the day. <span class="kbd-hint">← → step 15 min, ⇧ for an hour.</span></p>
+      <div id="rows" class="rows"></div>
+      <div id="overlap" class="overlap"></div>
+      <button id="addBtn" class="add-btn" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Add a place</span>
+      </button>
+    </section>
+
+    <section class="actions" aria-label="Share this time">
+      <button id="copyBtn" class="action" type="button">Copy times</button>
+      <a id="icsBtn" class="action" href="#" target="_blank" rel="noopener">Add to calendar</a>
+    </section>
+
+    <section class="suggest" aria-labelledby="suggestTitle">
+      <div class="section-head">
+        <h2 id="suggestTitle">Best times</h2>
+        <span id="suggestSub" class="sub"></span>
+      </div>
+      <ol id="suggestions" class="suggestions"></ol>
+    </section>
+
+    <footer class="foot">
+      Daylight saving is handled per date using your device’s time-zone database.
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="addDialog" class="sheet">
+    <form method="dialog" class="sheet-inner" id="addForm">
+      <div class="sheet-head">
+        <input id="searchInput" type="search" placeholder="City, country or zone (e.g. Bangkok, PST)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <button class="text-btn" value="cancel" type="submit">Cancel</button>
+      </div>
+      <ul id="results" class="results"></ul>
+    </form>
+  </dialog>
+
+  <dialog id="settingsDialog" class="sheet">
+    <form method="dialog" class="sheet-inner settings">
+      <div class="sheet-title">
+        <h2>Settings</h2>
+        <button class="text-btn" value="done" type="submit">Done</button>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Clock</span>
+        <div class="seg" role="radiogroup" aria-label="Clock format">
+          <label><input type="radio" name="clock" value="12"><span>12-hour</span></label>
+          <label><input type="radio" name="clock" value="24"><span>24-hour</span></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label"><i class="swatch ideal"></i>Working hours</span>
+        <div class="range-pick">
+          <select id="idealStart" aria-label="Working hours start"></select>
+          <span>to</span>
+          <select id="idealEnd" aria-label="Working hours end"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label"><i class="swatch ok"></i>Will take a call</span>
+        <div class="range-pick">
+          <select id="okStart" aria-label="Earliest acceptable"></select>
+          <span>to</span>
+          <select id="okEnd" aria-label="Latest acceptable"></select>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Call length</span>
+        <select id="duration" aria-label="Call length">
+          <option value="30">30 min</option>
+          <option value="45">45 min</option>
+          <option value="60">1 hour</option>
+          <option value="90">1½ hours</option>
+          <option value="120">2 hours</option>
+        </select>
+      </div>
+
+      <p class="fine">Best times only suggest slots where everyone is inside “will take a call”, and prefer slots inside working hours. Outside both is shaded as night.</p>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
