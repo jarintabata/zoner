@@ -52,12 +52,23 @@ button { cursor: pointer; }
 .app {
   max-width: 720px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 14px) max(18px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 40px) max(18px, env(safe-area-inset-left));
+  --gutter-l: max(18px, env(safe-area-inset-left));
+  --gutter-r: max(18px, env(safe-area-inset-right));
+  padding: 0 var(--gutter-r) calc(env(safe-area-inset-bottom) + 40px) var(--gutter-l);
 }
 
-/* ---------- header ---------- */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
-.brand { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -0.025em; }
+/* ---------- header: pinned, frosted chrome ---------- */
+.top {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 calc(-1 * var(--gutter-r)) 0 calc(-1 * var(--gutter-l));
+  padding: calc(env(safe-area-inset-top) + 10px) var(--gutter-r) 9px var(--gutter-l);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { margin: 0; font-size: 18px; font-weight: 680; letter-spacing: -0.025em; }
 .brand::after {
   content: "";
   display: inline-block;
@@ -66,7 +77,19 @@ button { cursor: pointer; }
   border-radius: 50%;
   background: var(--accent);
 }
-.datebar { display: flex; align-items: center; gap: 0; margin: 6px 0 10px -8px; }
+/* ---------- focus card: date, bars, sharing ---------- */
+.focus {
+  margin: 14px -8px 0;
+  padding: 6px 14px 0;
+  background: var(--sheet);
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 30px rgba(20,20,30,.07);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .focus { box-shadow: none; } }
+:root[data-theme="dark"] .focus { box-shadow: none; }
+
+.daterow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 2px; }
+.datebar { display: flex; align-items: center; gap: 0; margin-left: -8px; min-width: 0; }
 .date-label {
   position: relative;
   padding: 6px 8px;
@@ -120,7 +143,7 @@ button { cursor: pointer; }
 .zone.swiping::before { opacity: 1; }
 .zone-slide {
   position: relative;
-  background: var(--bg);
+  background: var(--sheet);
   padding: 14px 0 16px;
   touch-action: pan-y;
 }
@@ -243,7 +266,7 @@ button { cursor: pointer; }
 /* ---------- add + actions ---------- */
 .add {
   display: block;
-  margin: 12px 0 0;
+  margin: 4px 0 2px;
   padding: 8px 0;
   border: 0; background: none;
   color: var(--muted);
@@ -252,23 +275,33 @@ button { cursor: pointer; }
 .add:hover:not(:disabled) { color: var(--ink); }
 .add:disabled { opacity: .5; cursor: default; }
 
+/* Sharing: the card's footer, three equal cells. */
 .actions {
-  display: flex; flex-wrap: wrap; gap: 6px 18px;
-  margin: 18px 0 34px;
-  padding-top: 16px;
+  display: flex;
+  margin: 0 -14px;
   border-top: 1px solid var(--line);
 }
 .link {
-  border: 0; background: none; padding: 4px 0;
+  flex: 1 1 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px;
+  padding: 12px 4px;
+  border: 0; background: none;
   color: var(--ink);
-  font-size: 14px; font-weight: 560;
+  font-size: 13.5px; font-weight: 560;
+  white-space: nowrap;
   text-decoration: none;
 }
-.link:hover { color: var(--accent); }
+.link[hidden] { display: none; }
+#icsBtn { flex-grow: 1.5; }
+.link + .link { border-left: 1px solid var(--line); }
+.link svg { flex: none; color: var(--muted); }
+.link:hover, .link:hover svg { color: var(--accent); }
 
 /* ---------- best times ---------- */
-.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-.section-head h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+.suggest { margin-top: 30px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 2px; }
+.section-head h2 { margin: 0; font-size: 15px; font-weight: 620; color: var(--muted); }
 .sub { font-size: 12.5px; color: var(--muted); text-align: right; }
 
 .suggestions { list-style: none; margin: 0; padding: 0; }
