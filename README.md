@@ -4,7 +4,7 @@ A minimal time-zone planner for setting up calls across the world. It's a web ap
 
 Live at https://jarintabata.github.io/zoner/
 
-- Add up to 6 places. To remove one, swipe it left on a phone or click the × that appears on hover; you can undo for a few seconds. Tap a place's name to rename it (e.g. "Sarah – SF") or make it home.
+- Add up to 6 places. To remove one, swipe it left on a phone or click the × that appears on hover; you can undo for a few seconds. Tap a place's name to rename it (e.g. "Sarah – SF") or make it home. Home stays on top; the rest sort west to east by UTC offset for the date you're viewing.
 - Drag across any bar, or use ← → (⇧ for an hour), to move through the day. Every place updates together. Press N to jump back to now.
 - Colours follow the sky: pale for working hours, dusk blue for "will take a call", dark for night. You can change both ranges in Settings.
 - **Best times** lists the windows where everyone is within calling hours, ranked by who has the least painful time. If no window works, it shows the least painful option.

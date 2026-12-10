@@ -374,7 +374,22 @@ const list = a => a.length <= 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + 
 
 let grid = [];
 
+/** Home stays first; everyone else runs west → east by UTC offset on the viewed day.
+    Array sort is stable, so places on the same offset keep the order they were added. */
+function sortZones() {
+  const t = dayStart() + 12 * HOUR;
+  const before = state.zones.map(z => z.tz + z.label).join();
+  const [home, ...rest] = state.zones;
+  rest.sort((a, b) => offsetMin(a.tz, t) - offsetMin(b.tz, t));
+  state.zones = [home, ...rest];
+  if (state.zones.map(z => z.tz + z.label).join() !== before) {
+    view.editIdx = -1;
+    saveState();
+  }
+}
+
 function render() {
+  sortZones();
   grid = buildGrid();
   renderDate();
   renderRows();
